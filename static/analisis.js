@@ -8,13 +8,21 @@
  *  - Pyodide (Python en WebAssembly) ejecuta SIN CAMBIOS motor.py y modulos/*.py con esos puntos,
  *    gracias a motor_navegador.py (el código llega en /static/py.json, ver codigo_navegador.py), que sustituye mediapipe, cv2 y database.
  *  - Lo que los módulos dibujan (esqueleto, marcador, barra de progreso…) se pinta en un lienzo.
- * La primera vez descarga ~30 MB (Python, NumPy y el modelo); después quedan en la caché del navegador.
+ * Todo sale de la propia app (/static/vendor/, ver scripts/descargar_analizador.py): el móvil no se conecta a
+ * terceros. La primera vez descarga ~35 MB; después quedan en el móvil y el análisis funciona sin internet.
+ * Si el servidor no tiene esa carpeta (instalación a medias), se usan las direcciones de origen.
  */
 (() => {
   "use strict";
-  const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
-  const VISION = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
-  const MODELO = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
+  const VENDOR = "/static/vendor/";
+  const PROPIO = {
+    pyodide: location.origin + VENDOR + "pyodide-0.26.4/", vision: location.origin + VENDOR + "mediapipe-0.10.14",
+    modelo: location.origin + VENDOR + "mediapipe-0.10.14/pose_landmarker_full.task",
+  };
+  const ORIGEN = {
+    pyodide: "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/", vision: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",
+    modelo: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task",
+  };
 
   const cargarScript = (src) => new Promise((ok, mal) => {
     const s = document.createElement("script");
@@ -22,14 +30,47 @@
     document.head.appendChild(s);
   });
 
+  /* Descarga los ficheros y los deja en la caché del móvil, avisando del porcentaje. Devuelve de dónde cargarlos. */
+  let descarga = null, pct = 0;
+  const oyentes = new Set();
+  function descargar() {
+    if (descarga) return descarga;
+    descarga = (async () => {
+      const r = await fetch(VENDOR + "lista.json");
+      if (r.status === 404) return ORIGEN;
+      if (!r.ok) throw new Error("No se ha podido descargar el análisis");
+      const lista = await r.json(), total = lista.reduce((a, f) => a + f.bytes, 0);
+      let hecho = 0;
+      const sumar = (n) => {
+        hecho += n;
+        const nuevo = Math.min(100, Math.floor((100 * hecho) / total));
+        if (nuevo !== pct) { pct = nuevo; oyentes.forEach((f) => f(pct)); }
+      };
+      await Promise.all(lista.map(async (f) => {
+        const resp = await fetch(VENDOR + f.ruta);
+        if (!resp.ok) throw new Error("No se ha podido descargar " + f.ruta);
+        const lector = resp.body.getReader();
+        for (; ;) { const { done, value } = await lector.read(); if (done) break; sumar(value.length); }
+      }));
+      return PROPIO;
+    })();
+    descarga.catch(() => { descarga = null; pct = 0; });
+    return descarga;
+  }
+
   let preparado = null;
   function preparar(progreso = () => { }) {
     if (preparado) return preparado;
     preparado = (async () => {
-      progreso("Preparando el análisis en tu móvil… (solo tarda la primera vez)");
+      const decir = (n) => progreso(n < 100 ? `Descargando el análisis… ${n} % (solo la primera vez)` : "Preparando el análisis…");
+      oyentes.add(decir);
+      decir(pct);
+      let origen;
+      try { origen = await descargar(); } finally { oyentes.delete(decir); }
+      progreso("Preparando el análisis…");
       const python = (async () => {
-        await cargarScript(PYODIDE + "pyodide.js");
-        const py = await window.loadPyodide({ indexURL: PYODIDE });
+        await cargarScript(origen.pyodide + "pyodide.js");
+        const py = await window.loadPyodide({ indexURL: origen.pyodide });
         await py.loadPackage("numpy");
         // Código del TFG tal cual (motor.py, ejercicios.py, config.py, modulos/) + los sustitutos
         const ficheros = await fetch("/static/py.json").then((r) => r.json());
@@ -44,10 +85,10 @@
         return py;
       })();
       const pose = (async () => {
-        const { FilesetResolver, PoseLandmarker } = await import(VISION + "/vision_bundle.mjs");
-        const archivos = await FilesetResolver.forVisionTasks(VISION + "/wasm");
+        const { FilesetResolver, PoseLandmarker } = await import(origen.vision + "/vision_bundle.mjs");
+        const archivos = await FilesetResolver.forVisionTasks(origen.vision + "/wasm");
         const opciones = (delegate) => ({
-          baseOptions: { modelAssetPath: MODELO, delegate }, runningMode: "VIDEO", numPoses: 1,
+          baseOptions: { modelAssetPath: origen.modelo, delegate }, runningMode: "VIDEO", numPoses: 1,
           minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
         });
         // CPU: en móviles la GPU (WebGL) a veces pierde el contexto a mitad de serie
@@ -117,5 +158,11 @@
     };
   }
 
-  window.AnalisisNavegador = { preparar, nuevaSerie };
+  // Al elegir un ejercicio se va descargando, para no hacer esperar al empezar la serie (salvo con ahorro de datos)
+  function adelantar() {
+    if (navigator.connection && navigator.connection.saveData) return;
+    descargar().catch(() => { });
+  }
+
+  window.AnalisisNavegador = { preparar, nuevaSerie, adelantar };
 })();

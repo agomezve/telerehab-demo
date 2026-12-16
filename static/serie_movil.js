@@ -5,6 +5,8 @@
  *    Python con Pyodide). La imagen de la cámara no sale del teléfono.
  *  - Al terminar se envían al servidor solo el resultado y el informe (POST /api/serie) y, si el
  *    paciente lo permite en «Mi cuenta», el vídeo de la serie para su fisioterapeuta.
+ *  - Si no hay conexión al terminar, el resultado se guarda en el móvil y se manda la próxima vez que se
+ *    abre la app (cada serie lleva una clave: aunque llegue dos veces, el servidor la guarda una).
  *  - Si el móvil no puede preparar el análisis (navegador antiguo, sin memoria, sin conexión para
  *    descargarlo la primera vez), se pasa sin que se note al análisis en el servidor (/ws/serie).
  * En la demo de GitHub Pages no se usa: demo.js tiene su propia versión que guarda en el navegador.
@@ -14,13 +16,35 @@
   if (window.DEMO) return;
   const WS = window.WebSocket;
 
+  // ─── Series que no se pudieron enviar: [{clave, usuario, momento, datos, valoracion}] ───
+  const CLAVE = "series-pendientes";
+  const leerPendientes = () => { try { return JSON.parse(localStorage.getItem(CLAVE)) || []; } catch (_) { return []; } };
+  const guardarPendientes = (l) => { try { l.length ? localStorage.setItem(CLAVE, JSON.stringify(l)) : localStorage.removeItem(CLAVE); return true; } catch (_) { return false; } };
+  const nuevaClave = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+  async function enviar(token, ruta, opciones, intentos = 3) {
+    for (let i = 1; ; i++) {
+      try {
+        const r = await fetch(ruta, { ...opciones, headers: { Authorization: "Bearer " + token, ...(opciones.headers || {}) } });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) return d;
+        if (r.status < 500) throw Object.assign(new Error(d.detalle || "No se ha podido guardar la serie"), { final: true, estado: r.status });
+      } catch (e) { if (e.final || i >= intentos) throw e; }
+      await new Promise((ok) => setTimeout(ok, 1500 * i));
+    }
+  }
+  const json = (datos) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) });
+  const enviarSerie = (token, s, intentos) => enviar(token, "/api/serie",
+    json({ ...s.datos, clave: s.clave, hace_s: Math.max(0, Math.round((Date.now() - s.momento) / 1000)) }), intentos);
+
   class SerieMovil {
-    constructor(direccion, token, { compartirVideo = true } = {}) {
+    constructor(direccion, token, { compartirVideo = false, ejemplo = false, usuario = null } = {}) {
       this.direccion = direccion; this.token = token; this.compartirVideo = compartirVideo;
+      this.ejemplo = ejemplo; this.usuario = usuario;
       const url = new URL(direccion, location.href);
       this.ejercicio = url.searchParams.get("ejercicio"); this.nivel = url.searchParams.get("nivel");
       this.readyState = 0; this.binaryType = "arraybuffer";
-      this.cola = []; this.fin = false; this.serie = null; this.trabajando = false; this.remoto = null;
+      this.cola = []; this.fin = false; this.serie = null; this.trabajando = false; this.marcas = []; this.errores = 0; this.remoto = null;
       setTimeout(() => { this.readyState = 1; this.onopen && this.onopen(); this._preparar(); }, 0);
     }
     _emitir(data) { !this.cerrado && this.onmessage && this.onmessage({ data }); }
@@ -77,6 +101,7 @@
         const g = new MediaRecorder(lienzo.captureStream(15), tipo ? { mimeType: tipo, videoBitsPerSecond: 1200000 } : {});
         g.ondataavailable = (e) => e.data && e.data.size && this.trozos.push(e.data);
         g.start(1000);
+        this.inicioVideo = Date.now();
         this.grabador = g;
       } catch (_) { this.grabador = null; }
     }
@@ -94,6 +119,9 @@
           imagen.close && imagen.close();
           const m = this.serie.procesar(c);
           this._grabador(c);
+          // En qué segundo del vídeo se contó cada error: el fisio salta directamente a él
+          if (m.errores > this.errores && this.grabador) this.marcas.push({ t: Math.round((Date.now() - this.inicioVideo) / 100) / 10, texto: m.consejo || "" });
+          this.errores = m.errores;
           const url = c.toDataURL("image/jpeg", 0.8), bin = atob(url.slice(url.indexOf(",") + 1));
           const jpeg = new Uint8Array(bin.length);
           for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i);
@@ -107,18 +135,6 @@
       } finally { this.trabajando = false; }
     }
 
-    async _enviar(ruta, opciones, intentos = 3) {
-      for (let i = 1; ; i++) {
-        try {
-          const r = await fetch(ruta, { ...opciones, headers: { Authorization: "Bearer " + this.token, ...(opciones.headers || {}) } });
-          const d = await r.json().catch(() => ({}));
-          if (r.ok) return d;
-          if (r.status < 500) throw Object.assign(new Error(d.detalle || "No se ha podido guardar la serie"), { final: true });
-        } catch (e) { if (e.final || i >= intentos) throw e; }
-        await new Promise((ok) => setTimeout(ok, 1500 * i));
-      }
-    }
-
     async _terminar(resultado) {
       if (this.fin) return;
       this.fin = true;
@@ -130,23 +146,27 @@
         g.stop();
       });
       const s = fin.sesion || {};
-      try {
-        const guardada = await this._enviar("/api/serie", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ejercicio: this.ejercicio, nivel: this.nivel, repeticiones: s.repeticiones || 0,
-            errores: s.errores || 0, profundidad_media: s.profundidad_media ?? null, observaciones: s.observaciones || "",
-            informe: fin.informe || "" }),
-        });
-        if (video) {
-          this._mensaje("Enviando el vídeo a tu fisioterapeuta…");
-          await this._enviar(`/api/serie/video?fecha=${encodeURIComponent(guardada.fecha)}`,
-            { method: "POST", headers: { "Content-Type": video.type.split(";")[0] }, body: video }, 2).catch(() => { });
-        }
-      } catch (e) {
-        return this._error(`${e.message || "No se ha podido guardar la serie"}. Revisa la conexión.`);
+      const fin_ = { estado: "guardado", resultado, repeticiones: s.repeticiones || 0, errores: s.errores || 0 };
+      const acabar = (extra = {}) => {
+        this._emitir(JSON.stringify({ ...fin_, ...extra }));
+        this.readyState = 3;
+      };
+      if (this.ejemplo) return acabar();
+      const serie = { clave: nuevaClave(), usuario: this.usuario, momento: Date.now(), valoracion: null,
+        datos: { ejercicio: this.ejercicio, nivel: this.nivel, repeticiones: fin_.repeticiones, errores: fin_.errores,
+          profundidad_media: s.profundidad_media ?? null, observaciones: s.observaciones || "", informe: fin.informe || "", marcas: video ? this.marcas : [] } };
+      let guardada;
+      try { guardada = await enviarSerie(this.token, serie, 2); }
+      catch (e) {
+        if (e.final && e.estado !== 401) return this._error(e.message);
+        if (!guardarPendientes([...leerPendientes(), serie])) return this._error("No hay conexión y no se ha podido guardar la serie en el móvil.");
+        return acabar({ pendiente: serie.clave });
       }
-      this._emitir(JSON.stringify({ estado: "guardado", resultado }));
-      this.readyState = 3;
+      // El vídeo se manda en segundo plano: el paciente no espera y puede seguir con la siguiente serie
+      if (video) enviar(this.token, `/api/serie/video?fecha=${encodeURIComponent(guardada.fecha)}`,
+        { method: "POST", headers: { "Content-Type": video.type.split(";")[0] }, body: video }, 3)
+        .then(() => avisar("Vídeo enviado a tu fisioterapeuta"), () => avisar("El vídeo no se ha podido enviar. Los resultados sí están guardados."));
+      acabar({ fecha: guardada.fecha });
     }
 
     close() {
@@ -155,6 +175,37 @@
       this.fin = true; this.readyState = 3;
     }
   }
+
+  // Durante una serie no se interrumpe con avisos
+  const avisar = (texto) => { if (typeof aviso === "function" && !document.querySelector(".directo")) aviso(texto); };
+
+  /* Manda las series que quedaron en el móvil. Solo las del paciente que ha entrado. */
+  let enviando = false;
+  SerieMovil.reenviar = async (token, usuario) => {
+    const mias = leerPendientes().filter((s) => s.usuario === usuario);
+    if (enviando || !mias.length || !token) return;
+    enviando = true;
+    let n = 0;
+    try {
+      for (const s of mias) {
+        let hecha;
+        try { hecha = await enviarSerie(token, s, 1); }
+        catch (e) { if (e.final && e.estado === 400) hecha = {}; else break; }  // mal formada: no se reintenta siempre
+        const actual = leerPendientes().find((x) => x.clave === s.clave) || s;  // puede haberla valorado mientras tanto
+        if (hecha.fecha) {
+          n++;
+          if (actual.valoracion) await enviar(token, "/api/valoracion", json({ ...actual.valoracion, fecha: hecha.fecha }), 1).catch(() => { });
+        }
+        guardarPendientes(leerPendientes().filter((x) => x.clave !== s.clave));
+      }
+    } finally { enviando = false; }
+    if (n) avisar(n === 1 ? "Se ha enviado la serie que quedaba pendiente" : `Se han enviado ${n} series pendientes`);
+  };
+  SerieMovil.valorarPendiente = (clave, valoracion) =>
+    guardarPendientes(leerPendientes().map((s) => (s.clave === clave ? { ...s, valoracion: { ...valoracion } } : s)));
+  window.addEventListener("online", () => {
+    try { const s = JSON.parse(localStorage.getItem("sesion")); if (s && s.rol === "paciente") SerieMovil.reenviar(s.token, s.id); } catch (_) { }
+  });
 
   window.SerieMovil = SerieMovil;
 })();

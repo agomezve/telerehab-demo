@@ -1,0 +1,42 @@
+[
+ {
+  "ruta": "pyodide-0.26.4/pyodide.js",
+  "bytes": 14761
+ },
+ {
+  "ruta": "pyodide-0.26.4/pyodide.asm.js",
+  "bytes": 1229099
+ },
+ {
+  "ruta": "pyodide-0.26.4/pyodide.asm.wasm",
+  "bytes": 10088051
+ },
+ {
+  "ruta": "pyodide-0.26.4/python_stdlib.zip",
+  "bytes": 2341872
+ },
+ {
+  "ruta": "pyodide-0.26.4/pyodide-lock.json",
+  "bytes": 106335
+ },
+ {
+  "ruta": "pyodide-0.26.4/numpy-1.26.4-cp312-cp312-pyodide_2024_0_wasm32.whl",
+  "bytes": 11959269
+ },
+ {
+  "ruta": "mediapipe-0.10.14/vision_bundle.mjs",
+  "bytes": 136870
+ },
+ {
+  "ruta": "mediapipe-0.10.14/wasm/vision_wasm_internal.js",
+  "bytes": 209826
+ },
+ {
+  "ruta": "mediapipe-0.10.14/wasm/vision_wasm_internal.wasm",
+  "bytes": 9423986
+ },
+ {
+  "ruta": "mediapipe-0.10.14/pose_landmarker_full.task",
+  "bytes": 9398198
+ }
+]

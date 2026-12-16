@@ -3,11 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0E1116">
-  <title>Privacidad · TeleRehab IA</title>
+  <meta name="theme-color" content="#F4F6F9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B1015" media="(prefers-color-scheme: dark)">
+  <script>try { const t = JSON.parse(localStorage.getItem("tema")); if (t === "claro" || t === "oscuro") document.documentElement.dataset.tema = t; } catch (_) { }</script>
+  <title>Privacidad · RehabPose</title>
   <link rel="icon" href="/static/icono.svg" type="image/svg+xml">
   <style>
-    :root { --fondo: #0E1116; --superficie: #171B22; --borde: #2A3140; --texto: #EEF2F7; --texto-2: #9AA4B2; --azul: #93C5FD; color-scheme: dark; }
+    :root { --fondo: #F4F6F9; --superficie: #FFFFFF; --superficie-2: #EEF2F6; --borde: #DCE2EA; --texto: #0F1B2D; --texto-2: #4E5A6C; --azul: #0B6E65; --acento: #0C7D72; --verde: #047857; --hueco: #FDE9C8; --brillo: rgba(14,138,126,.12); color-scheme: light; }
+    @media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) { --fondo: #0B1015; --superficie: #141A21; --superficie-2: #1C242E; --borde: #26303C; --texto: #E8EDF3; --texto-2: #9AA6B6; --azul: #5EEAD4; --verde: #4ADE80; --hueco: #2A3140; --brillo: rgba(14,138,126,.22); color-scheme: dark; } }
+    :root[data-tema="oscuro"] { --fondo: #0B1015; --superficie: #141A21; --superficie-2: #1C242E; --borde: #26303C; --texto: #E8EDF3; --texto-2: #9AA6B6; --azul: #5EEAD4; --verde: #4ADE80; --hueco: #2A3140; --brillo: rgba(14,138,126,.22); color-scheme: dark; }
     body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     main { max-width: 720px; margin: 0 auto; padding: 28px 16px 60px; }
     h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; }
@@ -26,35 +30,43 @@
 <main>
   <p><a href="/">← Volver a la app</a></p>
   <h1>Política de privacidad</h1>
-  <p>Versión 2026-11 · TeleRehab IA</p>
+  <p>Versión 2026-12.2 · RehabPose</p>
 
   <div class="nota">
-    <b>Resumen:</b> TeleRehab IA analiza la imagen de tu cámara para corregir tus ejercicios de rehabilitación.
-    Los datos son de salud y solo los ve tu fisioterapeuta. No se venden ni se usan para publicidad, y puedes
+    <b>Resumen:</b> RehabPose analiza la imagen de tu cámara para corregir tus ejercicios de rehabilitación.
+    Los datos son de salud y solo los ven los fisioterapeutas de tu clínica. No se venden ni se usan para publicidad, y puedes
     descargarlos, retirar el consentimiento o pedir que se borren cuando quieras.
   </div>
 
   <h2>1. Responsable del tratamiento</h2>
   <p>El responsable es el <b>centro o profesional de fisioterapia</b> que te ha dado de alta en la app.
-    TeleRehab IA actúa como <b>encargado del tratamiento</b> por cuenta de ese centro, según el artículo 28 del RGPD.
-    <br><i>[Pendiente: nombre, CIF, dirección y correo de contacto del centro y, en su caso, del Delegado de Protección de Datos.]</i></p>
+    RehabPose actúa como <b>encargado del tratamiento</b> por cuenta de ese centro, según el artículo 28 del RGPD.
+    El nombre de tu clínica aparece en la invitación con la que entraste. Para cualquier cuestión sobre tus datos,
+    dirígete a ella: es quien decide sobre ellos y quien tiene tu historia clínica.</p>
 
   <h2>2. Qué datos tratamos</h2>
   <table>
     <tr><th>Dato</th><th>Para qué</th></tr>
     <tr><td>Nombre, edad y notas clínicas que añade tu fisioterapeuta</td><td>Identificarte y adaptar tu plan</td></tr>
+    <tr><td>Tu código de acceso y tu correo, si lo pones (es opcional)</td><td>Que entres en la app. No se usa para publicidad</td></tr>
     <tr><td>Imagen de la cámara durante una serie</td><td>Detectar tu postura (33 puntos del cuerpo) y corregirte en tiempo real</td></tr>
-    <tr><td>Vídeo de cada serie (solo si lo permites en <i>Mi cuenta</i>)</td><td>Que tu fisioterapeuta revise tu técnica</td></tr>
-    <tr><td>Resultados: repeticiones, errores, ángulos e informe</td><td>Seguir tu evolución y tu cumplimiento del plan</td></tr>
+    <tr><td>Vídeo de cada serie (opcional: solo si marcas su casilla o lo activas en <i>Mi cuenta</i>)</td><td>Que tu fisioterapeuta revise tu técnica</td></tr>
+    <tr><td>Resultados: repeticiones, errores y en qué momento ocurren, ángulos e informe</td><td>Seguir tu evolución y tu cumplimiento del plan</td></tr>
+    <tr><td>Dolor y esfuerzo que indicas al terminar una serie</td><td>Que tu fisioterapeuta adapte el plan y sepa si algo te duele</td></tr>
+    <tr><td>Fecha en la que aceptas o retiras el consentimiento</td><td>Poder demostrar que tratamos tus datos con tu permiso</td></tr>
+    <tr><td>Dirección de avisos de tu móvil (si activas los recordatorios)</td><td>Enviarte el recordatorio diario y los mensajes de tu fisioterapeuta</td></tr>
   </table>
   <p>Son <b>datos de salud</b> (categoría especial, art. 9 RGPD). Los tratamos con tu <b>consentimiento explícito</b>
     y para la prestación de asistencia sanitaria por parte de tu fisioterapeuta.</p>
 
   <h2>3. Quién puede verlos</h2>
-  <p>Solo tú y tu fisioterapeuta. Los vídeos de las series solo los ve tu fisioterapeuta. No se ceden a terceros
+  <p>Tú y los fisioterapeutas de tu clínica. Los vídeos, solo ellos y solo si los compartes. No se ceden a terceros
     salvo obligación legal. El análisis de imagen se hace <b>en tu propio móvil</b> y la imagen no sale de él; si tu móvil
-    no puede hacerlo, se hace en nuestro servidor sin guardar la imagen. No usamos servicios externos de inteligencia
-    artificial. Puedes elegir en <i>Mi cuenta</i> si el vídeo de cada serie llega a tu fisioterapeuta.</p>
+    no puede hacerlo, se hace en nuestro servidor sin guardar la imagen (salvo el vídeo, si has elegido compartirlo).
+    No usamos servicios externos de inteligencia artificial.</p>
+  <p>Los programas que analizan la imagen los descarga tu móvil de la propia app, sin pasar por otras empresas.
+    Si activas los avisos, los entrega el servicio de notificaciones de tu móvil (Apple, Google, Mozilla o Microsoft).
+    El contenido del aviso va cifrado.</p>
 
   <h2>4. Cuánto tiempo se guardan</h2>
   <p>Mientras dure tu tratamiento y, después, el tiempo que obligue la normativa sanitaria sobre historia clínica.
@@ -63,18 +75,20 @@
 
   <h2>5. Tus derechos</h2>
   <ul>
-    <li><b>Acceso y portabilidad:</b> en la app, <i>Mi cuenta → Privacidad y mis datos → Descargar mis datos</i>.</li>
+    <li><b>Acceso y portabilidad:</b> en la app, <i>Mi cuenta → Privacidad y mis datos → Descargar mis datos</i> (incluye informes y vídeos).</li>
     <li><b>Retirar el consentimiento:</b> en el mismo sitio. A partir de ese momento no se graban más series.</li>
+    <li><b>Dejar de compartir los vídeos:</b> en <i>Mi cuenta → Vídeos de mis series</i>, sin dejar de usar la app.</li>
     <li><b>Supresión, rectificación, oposición y limitación:</b> pídeselo a tu fisioterapeuta; puede borrar tu cuenta y todos tus datos desde su panel.</li>
     <li>Si crees que no se respetan tus derechos, puedes reclamar ante la <a href="https://www.aepd.es" target="_blank" rel="noopener">Agencia Española de Protección de Datos</a>.</li>
   </ul>
 
   <h2>6. Seguridad</h2>
   <p>Conexión cifrada (HTTPS), contraseñas guardadas con hash (PBKDF2, nunca en texto plano), acceso por roles
-    (paciente / fisioterapeuta) y servidor alojado en la Unión Europea.</p>
+    (paciente / fisioterapeuta) y servidor alojado en la Unión Europea. La app solo usa una cookie técnica para mantener
+    tu sesión abierta: no hay cookies de publicidad ni de seguimiento.</p>
 
   <h2>7. Aviso importante</h2>
-  <p>TeleRehab IA es una herramienta de apoyo al ejercicio terapéutico supervisado por un profesional. No sustituye
+  <p>RehabPose es una herramienta de apoyo al ejercicio terapéutico supervisado por un profesional. No sustituye
     la valoración de tu fisioterapeuta. Si sientes dolor durante un ejercicio, para y consúltale.</p>
 </main>
 </body>

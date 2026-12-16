@@ -1,6 +1,6 @@
 {
-  "name": "TeleRehab IA",
-  "short_name": "TeleRehab",
+  "name": "RehabPose",
+  "short_name": "RehabPose",
   "description": "Telerehabilitación con visión artificial: tu fisioterapeuta te corrige en casa.",
   "lang": "es",
   "start_url": "/",

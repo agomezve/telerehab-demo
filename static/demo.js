@@ -14,8 +14,8 @@
   "use strict";
   window.DEMO = true;
   const fetchReal = window.fetch.bind(window);
-  const CLAVE = "demo-estado-v1";
-  const CLINICA = "Clínica demo TeleRehab";
+  const CLAVE = "demo-estado-v2";
+  const CLINICA = "Clínica demo RehabPose";
 
   // ─── Fechas ──────────────────────────────────────────────────────────────────
   const dos = (n) => String(n).padStart(2, "0");
@@ -49,10 +49,14 @@
       pac[p.id] = {
         id: p.id, nombre: p.nombre, edad: p.edad, sesiones: h.sesiones,
         plan: h.plan.map(({ ejercicio, nivel, series, dias_semana }) => ({ ejercicio, nivel, series, dias_semana })),
-        consentimiento: null, alertas: h.alertas, nota: h.nota || null,
+        consentimiento: null, alertas: h.alertas, nota: h.nota || null, codigo: p.codigo || h.codigo || nuevoCodigo(), correo: null,
       };
     }
     return { generado: D.generado, pac, series: {}, siguienteId: Math.max(...Object.keys(pac).map(Number)) + 1, invitado: null };
+  }
+  function nuevoCodigo() {
+    const al = (letras) => letras[Math.floor(Math.random() * letras.length)];
+    return Array.from({ length: 8 }, (_, i) => al(i < 4 ? "ABCDEFGHJKLMNPQRSTUVWXYZ" : "23456789")).join("");
   }
   const persistir = () => { try { localStorage.setItem(CLAVE, JSON.stringify(E)); } catch (_) { } };
 
@@ -63,7 +67,8 @@
       const delEj = p.sesiones.filter((s) => s.ejercicio === item.ejercicio);
       const hoyN = delEj.filter((s) => +diaDe(s.fecha) === +hoy).length;
       const semana = delEj.filter((s) => diaDe(s.fecha) >= hace7 && diaDe(s.fecha) <= hoy).length;
-      return { ...item, hechas_hoy: hoyN, hechas_semana: semana, objetivo_semana: item.series * item.dias_semana, completado_hoy: hoyN >= item.series };
+      return { ...item, hechas_hoy: hoyN, hechas_semana: semana, objetivo_semana: item.series * item.dias_semana, completado_hoy: hoyN >= item.series,
+        descanso_hoy: hoyN === 0 && new Set(delEj.filter((s) => diaDe(s.fecha) < hoy && diaDe(s.fecha) >= hace7).map((s) => s.fecha.slice(0, 10))).size >= item.dias_semana };
     });
   }
   // En la demo el análisis va con su propia serie (demo.js) y no hay vídeos que compartir
@@ -87,10 +92,49 @@
     if (!ultima) alertas.push({ tipo: "sin_sesiones", gravedad: "media", texto: "Todavía no ha hecho ninguna serie" });
     return { adherencia: p.plan.length && objetivo ? Math.round(100 * hechas / objetivo) : null, dias_sin_entrenar: diasSin, ultima, alertas };
   }
+  // Mismas reglas que sugerencias() en adherencia.py
+  function sugerencias(p) {
+    const NIVELES = ["principiante", "intermedio", "avanzado"], hoy = diaDe(fechaLocal(new Date()));
+    const visible = (n) => (typeof nombreVisible === "function" ? nombreVisible(n) : n);  // de app.js
+    const lista = [];
+    for (const { ejercicio, nivel } of p.plan) {
+      const i = NIVELES.indexOf(nivel), nombre = visible(ejercicio);
+      const series = p.sesiones.filter((s) => s.ejercicio === ejercicio && s.nivel === nivel && (hoy - diaDe(s.fecha)) / 864e5 <= 14)
+        .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+      const dolores = series.slice(0, 5).map((s) => s.dolor || 0).filter((x) => x >= 5);
+      if (dolores.length >= 2) {
+        const min = Math.min(...dolores), max = Math.max(...dolores);
+        lista.push({ tipo: i ? "bajar" : "revisar", ejercicio, nivel, nivel_nuevo: i ? NIVELES[i - 1] : null,
+          texto: i ? `Bajar ${nombre} a ${NIVELES[i - 1]}` : `Revisar ${nombre}: ya está en el nivel más bajo`,
+          motivo: `Dolor de ${min === max ? min : `${min} a ${max}`} en ${dolores.length} de sus últimas ${Math.min(5, series.length)} series` });
+        continue;
+      }
+      const seg = (D.ejercicios.find((e) => e.nombre === ejercicio) || {}).segundos;
+      const objetivo = (seg && seg[nivel]) || 10, ult = series.filter((s) => s.repeticiones > 0 || s.errores > 0).slice(0, 3);
+      if (i < 2 && ult.length === 3 && ult.every((s) => !s.errores && s.repeticiones >= objetivo && (s.dolor || 0) <= 2 && s.esfuerzo !== 3)
+        && ult.some((s) => s.dolor != null) && new Set(ult.map((s) => s.fecha.slice(0, 10))).size >= 2) {
+        lista.push({ tipo: "subir", ejercicio, nivel, nivel_nuevo: NIVELES[i + 1], texto: `Subir ${nombre} a ${NIVELES[i + 1]}`,
+          motivo: "Sus últimas 3 series: completas, sin errores y sin dolor" });
+      }
+    }
+    return lista.sort((a, b) => ["bajar", "revisar", "subir"].indexOf(a.tipo) - ["bajar", "revisar", "subir"].indexOf(b.tipo));
+  }
   const versionConsentimiento = () => Object.values(D.pacientes)[0].consentimiento.version_actual;
   const vigente = (p) => !!(p.consentimiento && p.consentimiento.version === versionConsentimiento());
   const loginPaciente = (p) => ({ token: "demo-" + p.id, rol: "paciente", id: p.id, nombre: p.nombre, consentimiento: vigente(p) });
-  const buscarPaciente = (nombre) => Object.values(E.pac).find((p) => p.nombre.toLowerCase() === String(nombre || "").trim().toLowerCase());
+  const buscarPaciente = (quien) => {
+    const t = String(quien || "").trim().toLowerCase(), codigo = t.replace(/[\s-]/g, "").toUpperCase();
+    return t && Object.values(E.pac).find((p) => p.nombre.toLowerCase() === t || p.correo === t || p.codigo === codigo);
+  };
+  const acceso = (p) => ({ codigo: p.codigo, correo: p.correo || null });
+  // Devuelve el motivo del fallo, o null si lo ha guardado
+  function ponerCorreo(p, valor) {
+    const correo = String(valor || "").trim().toLowerCase();
+    if (correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) return "El correo no es válido";
+    if (correo && Object.values(E.pac).some((o) => o !== p && o.correo === correo)) return "Ese correo no se puede usar. Prueba con otro o déjalo vacío";
+    p.correo = correo || null;
+    return null;
+  }
 
   // ─── fetch("/api/...") ───────────────────────────────────────────────────────
   const responder = (datos, estado = 200) => new Response(JSON.stringify(datos), { status: estado, headers: { "Content-Type": "application/json" } });
@@ -120,9 +164,11 @@
     if ((m = ruta.match(/^\/api\/invitacion\/([\w-]+)$/))) {
       const p = E.invitado && E.pac[E.invitado];
       if (!p) return fallo(404, "La invitación no es válida o ha caducado. Pide a tu fisioterapeuta una nueva.");
-      if (metodo === "GET") return responder({ nombre: p.nombre, clinica: CLINICA });
-      if ((cuerpo.password || "").length < 6) return fallo(400, "La contraseña debe tener al menos 6 caracteres");
+      if (metodo === "GET") return responder({ nombre: p.nombre, clinica: CLINICA, ...acceso(p) });
+      if ((cuerpo.password || "").length < 8) return fallo(400, "La contraseña debe tener al menos 8 caracteres");
       if (cuerpo.password !== cuerpo.password2) return fallo(400, "Las contraseñas no coinciden");
+      const malCorreo = "correo" in cuerpo && ponerCorreo(p, cuerpo.correo);
+      if (malCorreo) return fallo(400, malCorreo);
       E.invitado = null; persistir();
       return responder(loginPaciente(p));
     }
@@ -136,10 +182,14 @@
       if (ruta === "/api/mi-plan") { const r = resumen(p); return responder({ plan: planDeHoy(p), adherencia: r.adherencia, dias_sin_entrenar: r.dias_sin_entrenar, ultima: r.ultima, alertas: r.alertas, nota: p.nota || null, ajustes: ajustesDe(p) }); }
       if (ruta === "/api/mis-ajustes") return responder(ajustesDe(p));
       if (ruta === "/api/valoracion" && metodo === "POST") {
-        const dolor = +cuerpo.dolor, esfuerzo = +cuerpo.esfuerzo;
-        if (!(dolor >= 0 && dolor <= 10 && esfuerzo >= 1 && esfuerzo <= 3)) return fallo(400, "Dolor entre 0 y 10, esfuerzo entre 1 y 3");
         if (!p.sesiones.length) return fallo(404, "Todavía no hay ninguna serie");
-        Object.assign(p.sesiones[0], { dolor, esfuerzo }); persistir(); return responder({ ok: true });
+        const s = p.sesiones[0];  // lo que no contesta (null) se queda como estaba
+        Object.assign(s, { dolor: cuerpo.dolor ?? s.dolor, esfuerzo: cuerpo.esfuerzo ?? s.esfuerzo }); persistir(); return responder({ ok: true });
+      }
+      if (ruta === "/api/mi-acceso") {  // en la demo vale cualquier contraseña
+        const mal = metodo === "PUT" && ponerCorreo(p, cuerpo.correo);
+        if (mal) return fallo(400, mal);
+        persistir(); return responder({ ok: true, ...acceso(p) });
       }
       if (ruta === "/api/mi-password") return responder({ ok: true });
       if (ruta === "/api/consentimiento") {
@@ -158,29 +208,31 @@
     if (ruta === "/api/fisio/pacientes" && metodo === "GET") {
       return responder(Object.values(E.pac).map((p) => {
         const r = resumen(p);
-        return { id: p.id, nombre: p.nombre, edad: p.edad, series: p.sesiones.length, ultima: p.sesiones[0] ? p.sesiones[0].fecha : null, en_plan: p.plan.length, ...r };
+        return { id: p.id, nombre: p.nombre, edad: p.edad, series: p.sesiones.length, ultima: p.sesiones[0] ? p.sesiones[0].fecha : null, en_plan: p.plan.length, plan: p.plan, sugerencias: sugerencias(p), ...r };
       }));
     }
     if (ruta === "/api/fisio/pacientes" && metodo === "POST") {
       const nombre = String(cuerpo.nombre || "").trim();
       if (!nombre) return fallo(400, "El nombre es obligatorio");
       if (nombre.toLowerCase() === "fisio" || buscarPaciente(nombre)) return fallo(400, "Ya existe un paciente con ese nombre");
-      if (cuerpo.password && cuerpo.password.length < 6) return fallo(400, "La contraseña debe tener al menos 6 caracteres");
+      if (cuerpo.password && cuerpo.password.length < 8) return fallo(400, "La contraseña debe tener al menos 8 caracteres");
       if (cuerpo.password && cuerpo.password !== cuerpo.password2) return fallo(400, "Las contraseñas no coinciden");
       const edad = String(cuerpo.edad || "").trim();
       if (edad && !/^\d+$/.test(edad)) return fallo(400, "La edad debe ser un número");
       const id = E.siguienteId++;
-      E.pac[id] = { id, nombre, edad: edad ? +edad : null, sesiones: [], plan: [], consentimiento: null, alertas: [] };
+      E.pac[id] = { id, nombre, edad: edad ? +edad : null, sesiones: [], plan: [], consentimiento: null, alertas: [], codigo: nuevoCodigo(), correo: null };
+      const malCorreo = ponerCorreo(E.pac[id], cuerpo.correo);
+      if (malCorreo) { delete E.pac[id]; return fallo(400, malCorreo); }
       if (!cuerpo.password) E.invitado = id;
       persistir();
-      return responder({ id, nombre, invitacion: cuerpo.password ? null : invitacion() });
+      return responder({ id, nombre, ...acceso(E.pac[id]), invitacion: cuerpo.password ? null : invitacion(E.pac[id]) });
     }
     if ((m = ruta.match(/^\/api\/fisio\/pacientes\/(\d+)(\/\w+)?$/))) {
       const p = E.pac[m[1]];
       if (!p) return fallo(404, "Paciente no encontrado");
       if (m[2] === "/historial") {
         const r = resumen(p);
-        return responder({ nombre: p.nombre, sesiones: p.sesiones, plan: planDeHoy(p), ...r, nota: p.nota || null, ajustes: ajustesDe(p),
+        return responder({ nombre: p.nombre, ...acceso(p), sugerencias: sugerencias(p), sesiones: p.sesiones, plan: planDeHoy(p), ...r, nota: p.nota || null, ajustes: ajustesDe(p),
           consentimiento: p.consentimiento ? { version: p.consentimiento.version, fecha: p.consentimiento.fecha, vigente: vigente(p) } : null });
       }
       if (m[2] === "/plan" && metodo === "PUT") {
@@ -194,7 +246,7 @@
         if (texto.length > 280) return fallo(400, "La nota no puede pasar de 280 caracteres");
         p.nota = texto ? { texto, fecha: ahoraTexto() } : null; persistir(); return responder({ ok: true, nota: p.nota });
       }
-      if (m[2] === "/invitacion") { E.invitado = p.id; persistir(); return responder(invitacion()); }
+      if (m[2] === "/invitacion") { E.invitado = p.id; persistir(); return responder(invitacion(p)); }
       if (!m[2] && metodo === "DELETE") {
         if (String(cuerpo.confirmacion || "").trim().toLowerCase() !== p.nombre.toLowerCase()) return fallo(400, "Escribe el nombre del paciente para confirmar");
         delete E.pac[p.id]; persistir(); return responder({ ok: true });
@@ -202,15 +254,15 @@
     }
     if (ruta === "/api/fisio/serie") {
       const clave = `${url.searchParams.get("paciente_id")}|${url.searchParams.get("ts")}`;
-      return responder(E.series[clave] || D.series[clave] || { informe: null, video: null });
+      return responder(E.series[clave] || D.series[clave] || { informe: null, video: null, marcas: [] });
     }
     if (ruta === "/api/fisio/metricas") return responder(D.fisio.metricas);
     if (ruta === "/api/fisio/password") return responder({ ok: true });
     return fallo(404, "No disponible en la demo");
   };
-  function invitacion() {
+  function invitacion(p) {
     const d = new Date(); d.setDate(d.getDate() + 7);
-    return { codigo: "demo", caduca: `${fechaLocal(d)} ${dos(d.getHours())}:${dos(d.getMinutes())}:00` };
+    return { codigo: "demo", acceso: p.codigo, caduca: `${fechaLocal(d)} ${dos(d.getHours())}:${dos(d.getMinutes())}:00` };
   }
 
   // ─── WebSocket("/ws/serie"): reproduce una serie ya analizada ─────────────────
@@ -279,7 +331,7 @@
       const fecha = ahoraTexto(), d = this.serie, p = this.p;
       p.sesiones.unshift({ fecha, ejercicio: this.ejercicio, nivel: this.nivel, repeticiones: d.repeticiones || 0,
         errores: this._marcador().errores, profundidad_media: null, observaciones: "", dolor: null, esfuerzo: null });
-      E.series[`${p.id}|${fecha}`] = { informe: d.informe || null, video: d.video };
+      E.series[`${p.id}|${fecha}`] = { informe: d.informe || null, video: d.video, marcas: d.marcas || [] };
       persistir();
       setTimeout(() => {
         this.video.pause(); this.video.remove();
@@ -319,7 +371,7 @@
       this.readyState = 0; this.binaryType = "blob";
       this.ejercicio = url.searchParams.get("ejercicio"); this.nivel = url.searchParams.get("nivel");
       this.token = url.searchParams.get("token") || "";
-      this.cola = []; this.fin = false; this.serie = null; this.trabajando = false;
+      this.cola = []; this.marcas = []; this.errores = 0; this.fin = false; this.serie = null; this.trabajando = false;
       // Se abre enseguida (como el servidor); los fotogramas esperan a que el análisis esté listo
       setTimeout(() => { this.readyState = 1; this.onopen && this.onopen(); listo.then(() => this._preparar()); }, 0);
     }
@@ -357,6 +409,7 @@
         const g = new MediaRecorder(lienzo.captureStream(15), tipo ? { mimeType: tipo, videoBitsPerSecond: 1500000 } : {});
         g.ondataavailable = (e) => e.data && e.data.size && this.trozos.push(e.data);
         g.start(1000);
+        this.inicioVideo = Date.now();
         this.grabador = g;
       } catch (_) { this.grabador = null; }
     }
@@ -373,6 +426,8 @@
           imagen.close && imagen.close();
           const m = this.serie.procesar(c);
           this._grabador(c);
+          if (m.errores > this.errores && this.grabador) this.marcas.push({ t: Math.round((Date.now() - this.inicioVideo) / 100) / 10, texto: m.consejo || "" });
+          this.errores = m.errores;
           // toDataURL es síncrono; toBlob se retrasa mucho si la pestaña pasa a segundo plano
           const url = c.toDataURL("image/jpeg", 0.8), bin = atob(url.slice(url.indexOf(",") + 1));
           const jpeg = new Uint8Array(bin.length);
@@ -406,7 +461,7 @@
         ultimoVideo = { t: Date.now(), blob: video, nombre: `${this.ejercicio.toLowerCase().replace(/ /g, "_")}_${fecha.replace(/[: ]/g, "-")}.${video.type.includes("mp4") ? "mp4" : "webm"}` };
         try { await guardarVideo(clave, video); rutaVideo = "demo-idb:" + clave; } catch (_) { }
       }
-      E.series[clave] = { informe: fin.informe || null, video: rutaVideo };
+      E.series[clave] = { informe: fin.informe || null, video: rutaVideo, marcas: rutaVideo ? this.marcas : [] };
       persistir();
       this._emitir(JSON.stringify({ estado: "guardado", resultado }));
       this.readyState = 3;

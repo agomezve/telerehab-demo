@@ -3,11 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0E1116">
-  <title>Encargo del tratamiento · TeleRehab IA</title>
+  <meta name="theme-color" content="#F4F6F9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B1015" media="(prefers-color-scheme: dark)">
+  <script>try { const t = JSON.parse(localStorage.getItem("tema")); if (t === "claro" || t === "oscuro") document.documentElement.dataset.tema = t; } catch (_) { }</script>
+  <title>Encargo del tratamiento · RehabPose</title>
   <link rel="icon" href="/static/icono.svg" type="image/svg+xml">
   <style>
-    :root { --fondo: #0E1116; --superficie: #171B22; --borde: #2A3140; --texto: #EEF2F7; --texto-2: #9AA4B2; --azul: #93C5FD; color-scheme: dark; }
+    :root { --fondo: #F4F6F9; --superficie: #FFFFFF; --superficie-2: #EEF2F6; --borde: #DCE2EA; --texto: #0F1B2D; --texto-2: #4E5A6C; --azul: #0B6E65; --acento: #0C7D72; --verde: #047857; --hueco: #FDE9C8; --brillo: rgba(14,138,126,.12); color-scheme: light; }
+    @media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) { --fondo: #0B1015; --superficie: #141A21; --superficie-2: #1C242E; --borde: #26303C; --texto: #E8EDF3; --texto-2: #9AA6B6; --azul: #5EEAD4; --verde: #4ADE80; --hueco: #2A3140; --brillo: rgba(14,138,126,.22); color-scheme: dark; } }
+    :root[data-tema="oscuro"] { --fondo: #0B1015; --superficie: #141A21; --superficie-2: #1C242E; --borde: #26303C; --texto: #E8EDF3; --texto-2: #9AA6B6; --azul: #5EEAD4; --verde: #4ADE80; --hueco: #2A3140; --brillo: rgba(14,138,126,.22); color-scheme: dark; }
     body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
     main { max-width: 760px; margin: 0 auto; padding: 28px 16px 60px; }
     h1 { font-size: 28px; line-height: 1.2; margin: 0 0 6px; }
@@ -16,18 +20,18 @@
     b, strong { color: var(--texto); }
     a { color: var(--azul); }
     .nota { background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; padding: 14px 16px; margin: 18px 0; }
-    .hueco { color: var(--texto); background: #2A3140; padding: 0 4px; border-radius: 4px; }
+    .hueco { color: var(--texto); background: var(--hueco); padding: 0 4px; border-radius: 4px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--borde); vertical-align: top; }
     th { color: var(--texto); } td { color: var(--texto-2); }
-    @media print { :root { --fondo: #fff; --superficie: #fff; --texto: #000; --texto-2: #222; --borde: #999; --azul: #000; } .no-imprimir { display: none; } .hueco { background: #eee; } }
+    @media print { :root, :root[data-tema="oscuro"], :root:not([data-tema="claro"]) { --fondo: #fff; --superficie: #fff; --texto: #000; --texto-2: #222; --borde: #999; --azul: #000; --hueco: #eee; } .no-imprimir { display: none; } .hueco { background: #eee; } }
   </style>
 </head>
 <body>
 <main>
   <p class="no-imprimir"><a href="/profesionales">← Para profesionales</a></p>
   <h1>Contrato de encargo del tratamiento</h1>
-  <p>Modelo · versión 2026-11 · artículo 28 del Reglamento (UE) 2016/679 (RGPD) y artículo 33 de la Ley Orgánica 3/2018 (LOPDGDD)</p>
+  <p>Modelo · versión 2026-12 · artículo 28 del Reglamento (UE) 2016/679 (RGPD) y artículo 33 de la Ley Orgánica 3/2018 (LOPDGDD)</p>
 
   <div class="nota no-imprimir">
     <b>Cómo usarlo:</b> rellenad los huecos marcados, revisadlo con vuestro asesor y firmadlo antes de dar de alta
@@ -40,12 +44,12 @@
   <h2>Partes</h2>
   <p><b>Responsable del tratamiento:</b> <span class="hueco">[nombre de la clínica o profesional]</span>, con NIF
     <span class="hueco">[NIF]</span> y domicilio en <span class="hueco">[dirección]</span> (en adelante, «la Clínica»).</p>
-  <p><b>Encargado del tratamiento:</b> <span class="hueco">[titular de TeleRehab IA]</span>, con NIF
+  <p><b>Encargado del tratamiento:</b> <span class="hueco">[titular de RehabPose]</span>, con NIF
     <span class="hueco">[NIF]</span> y domicilio en <span class="hueco">[dirección]</span> (en adelante, «el Encargado»).</p>
 
   <h2>1. Objeto</h2>
   <p>El Encargado trata por cuenta de la Clínica los datos personales necesarios para prestarle el servicio
-    TeleRehab IA: aplicación de ejercicio terapéutico en casa con análisis de la postura por cámara y seguimiento
+    RehabPose: aplicación de ejercicio terapéutico en casa con análisis de la postura por cámara y seguimiento
     por el fisioterapeuta.</p>
 
   <h2>2. Tratamientos, datos e interesados</h2>
@@ -79,9 +83,9 @@
     <tr><th>Subencargado</th><th>Servicio</th><th>Ubicación</th></tr>
     <tr><td><span class="hueco">[proveedor del servidor]</span></td><td>Alojamiento del servidor y la base de datos</td><td><span class="hueco">[región de la UE]</span></td></tr>
   </table>
-  <p>No se realizan transferencias internacionales de datos fuera del Espacio Económico Europeo. Los avisos al móvil
-    pasan por el servicio de notificaciones del fabricante del teléfono (Apple, Google o Mozilla) y no contienen datos de salud
-    más allá del texto del aviso.</p>
+  <p>Los datos de los pacientes se alojan en el Espacio Económico Europeo. Los avisos al móvil
+    pasan por el servicio de notificaciones del fabricante del teléfono (Apple, Google, Mozilla o Microsoft) con el
+    contenido cifrado. Los programas que analizan la imagen en el móvil los sirve la propia aplicación, sin terceros.</p>
 
   <h2>6. Medidas de seguridad (art. 32 RGPD)</h2>
   <ul>
@@ -107,7 +111,7 @@
 
   <h2>9. Fin del contrato</h2>
   <p>Al terminar, y según decida la Clínica, el Encargado le <b>devolverá</b> los datos en un formato estructurado
-    (CSV y PDF por paciente) y los <b>suprimirá</b> de sus sistemas, incluidas las copias, en un plazo máximo de
+    (CSV, PDF y ZIP con los datos de cada paciente) y los <b>suprimirá</b> de sus sistemas, incluidas las copias, en un plazo máximo de
     <span class="hueco">[30]</span> días, salvo que una norma obligue a conservarlos, en cuyo caso los mantendrá bloqueados.</p>
 
   <h2>Firma</h2>
