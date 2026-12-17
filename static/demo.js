@@ -35,9 +35,10 @@
   }
 
   // ─── Estado de la demo ───────────────────────────────────────────────────────
-  let D = null, E = null;  // datos capturados (fijos) y estado modificable
+  let D = null, E = null, DIAS = 0;  // datos capturados (fijos), estado modificable y días desplazados
   const listo = fetchReal("/demo/datos.json").then((r) => r.json()).then((crudo) => {
     const dias = Math.round((diaDe(fechaLocal(new Date())) - diaDe(crudo.generado)) / 864e5);
+    DIAS = dias;
     D = desplazar(crudo, dias);
     try { E = JSON.parse(localStorage.getItem(CLAVE)); } catch (_) { E = null; }
     if (!E || E.generado !== D.generado) E = estadoInicial();
@@ -239,6 +240,16 @@
         const items = (cuerpo.plan || []).map((i) => ({ ejercicio: i.ejercicio, nivel: i.nivel, series: +i.series, dias_semana: +i.dias_semana }));
         if (items.some((i) => !(i.series >= 1 && i.series <= 10 && i.dias_semana >= 1 && i.dias_semana <= 7))) return fallo(400, "Series entre 1 y 10, días por semana entre 1 y 7");
         p.plan = items; persistir(); return responder({ ok: true, plan: items });
+      }
+      if (m[2] === "/resumen") {  // el informe capturado; en el texto las fechas van en dd/mm/aaaa
+        const r = (D.fisio.resumenes || {})[p.id] || { ...D.vacio.resumen, paciente: { id: p.id, nombre: p.nombre, edad: p.edad } };
+        const mover = (t) => t.replace(/(\d{2})\/(\d{2})\/(\d{4})/g, (_, d, mes, a) => {
+          const f = new Date(+a, +mes - 1, +d); f.setDate(f.getDate() + DIAS);
+          return `${dos(f.getDate())}/${dos(f.getMonth() + 1)}/${f.getFullYear()}`;
+        });
+        const andar = (v) => typeof v === "string" ? mover(v) : Array.isArray(v) ? v.map(andar)
+          : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, andar(x)])) : v;
+        return responder({ ...andar(r), clinica: CLINICA });
       }
       if (m[2] === "/ajustes" && metodo === "PUT") { p.modo_mayor = !!cuerpo.modo_mayor; persistir(); return responder(ajustesDe(p)); }
       if (m[2] === "/nota" && metodo === "PUT") {

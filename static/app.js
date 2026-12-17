@@ -1806,12 +1806,16 @@ async function fisioPaciente(id, tab) {
   try { datos = await api(`/api/fisio/pacientes/${id}/historial`); } catch (e) { return pintarError(e, () => fisioPaciente(id, tab)); }
   const { nombre, sesiones } = datos;
   const r = resumen(sesiones);
-  const pestañas = tabs(tab, [["plan", "plan", "Plan"], ["progreso", "tendencia", "Progreso"], ["sesiones", "calendario", "Sesiones"]]);
+  const pestañas = tabs(tab, [["plan", "plan", "Plan"], ["progreso", "tendencia", "Progreso"], ["sesiones", "calendario", "Sesiones"], ["informe", "documento", "Informe"]]);
   const vacio = vacioHtml("calendario", `${esc(nombre)} todavía no tiene entrenamientos registrados.`);
   let cuerpo;
 
   if (tab === "plan") {
     return fisioPlan(id, datos, pestañas);
+  } else if (tab === "informe") {
+    let inf;
+    try { inf = await api(`/api/fisio/pacientes/${id}/resumen`); } catch (e) { return pintarError(e, () => fisioPaciente(id, tab)); }
+    cuerpo = informeHtml(id, inf);
   } else if (tab === "progreso") {
     const nombresEj = [...new Set(sesiones.map((s) => s.ejercicio))];
     cuerpo = `<div class="kpis" style="margin-top:6px">
@@ -1851,6 +1855,44 @@ async function fisioPaciente(id, tab) {
     app.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => ir(() => fisioPaciente(id, b.dataset.tab), { reemplazar: true })));
     app.querySelectorAll("[data-serie]").forEach((b) => (b.onclick = () => hojaSerie(id, JSON.parse(b.dataset.serie))));
   });
+}
+
+/* Pestaña "Informe": resumen automático (indicadores, hallazgos, valoración) y PDF para la historia o para el paciente. */
+// La flecha dice hacia dónde va el valor; el color, si eso es bueno (el dolor que baja: ▼ verde)
+const flechaTendencia = (i) => (i.tendencia === "estable" || !i.cambio ? "=" : i.cambio > 0 ? "▲" : "▼");
+const GRAVEDAD_HALLAZGO = { alta: "alta", media: "media", info: "informativo", positivo: "positivo" };
+const fechaIso = (iso) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "");
+const numEs = (v) => String(v).replace(".", ",");
+
+function informeHtml(id, inf) {
+  const r = inf.resumen, p = r.periodo, c = r.clinico;
+  const periodo = p.inicio ? `${fechaIso(p.inicio)} – ${fechaIso(p.fin)} · ${p.semanas} ${p.semanas === 1 ? "semana" : "semanas"}` : "Sin series registradas";
+  const botones = `<div class="informe-pdfs">
+      <a class="btn" href="/api/fisio/pacientes/${id}/informe.pdf" target="_blank" rel="noopener">${ic("documento")} PDF para la historia clínica</a>
+      <a class="btn secundario" href="/api/fisio/pacientes/${id}/informe-paciente.pdf" target="_blank" rel="noopener">${ic("documento")} PDF para el paciente</a>
+    </div>
+    <p class="ayuda informe-aviso">Generado automáticamente a partir de los datos registrados. No sustituye la valoración clínica.</p>`;
+  const resumenTxt = [].concat(c.resumen || []).join(" ");
+  const cabecera = `<section class="tarjeta informe-bloque" aria-labelledby="inf-res"><h2 id="inf-res">Resumen</h2>
+      <p class="informe-periodo">${esc(periodo)}</p><p>${esc(resumenTxt)}</p></section>`;
+  if (r.vacio) return `<div class="informe-ficha">${cabecera}${vacioHtml("calendario", `${esc(inf.paciente.nombre)} todavía no tiene series registradas.`)}${botones}</div>`;
+  const indicadores = r.indicadores.map((i) => {
+    const t = i.tendencia, valor = i.valor == null ? "—" : numEs(i.clave === "dolor" ? i.valor.toFixed(1) : i.valor);
+    const unidad = i.valor == null ? "" : ` <small>${esc(i.unidad)}</small>`;
+    const flecha = t ? `<span class="tend ${esc(i.estado === "neutro" ? "estable" : t)}" role="img" aria-label="${{ "▲": "sube", "▼": "baja", "=": "se mantiene" }[flechaTendencia(i)]}${t === "estable" ? "" : `, ${esc(t)}`}">${flechaTendencia(i)}</span>` : "";
+    return `<div class="indicador est-${esc(i.estado || "neutro")}"><h3>${esc(i.titulo)}</h3>
+      <div class="valor"><b>${valor}</b>${unidad}${flecha}</div><p>${esc(i.detalle)}</p></div>`;
+  }).join("");
+  const hallazgos = r.hallazgos.length ? `<ul class="hallazgos">${r.hallazgos.map((h) =>
+    `<li class="${esc(h.gravedad)}"><span class="punto" role="img" aria-label="${esc(GRAVEDAD_HALLAZGO[h.gravedad] || h.gravedad)}"></span><span>${esc(h.texto)}</span></li>`).join("")}</ul>`
+    : `<p class="ayuda">Sin hallazgos relevantes.</p>`;
+  return `<div class="informe-ficha">${cabecera}
+    <div class="indicadores">${indicadores}</div>
+    <section class="tarjeta informe-bloque" aria-labelledby="inf-hal"><h2 id="inf-hal">Hallazgos principales</h2>${hallazgos}</section>
+    <section class="tarjeta informe-bloque" aria-labelledby="inf-val"><h2 id="inf-val">Síntesis y propuestas</h2>
+      <p><b>${esc(c.conclusion)}</b></p>
+      <ol class="recomendaciones">${(c.recomendaciones || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ol></section>
+    ${botones}</div>`;
 }
 
 /* Pestaña "Plan" del paciente: adherencia, alertas, editor del plan y protección de datos. */

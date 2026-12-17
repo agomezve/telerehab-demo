@@ -2,7 +2,7 @@
 // (muestra la pantalla de inicio). Los datos y el análisis siempre van al servidor.
 // VERSION la rellena quien sirve este fichero (servidor_web.py o la demo) con una huella de la app:
 // si cambia cualquier fichero, cambia sw.js y la app avisa de que hay una versión nueva.
-const VERSION = "c3b9ef69275f";
+const VERSION = "54637777b9f5";
 const CACHE = "telerehab-" + VERSION;
 // El analizador (~35 MB) no cambia con cada versión de la app: va en su propia caché y no se vuelve a descargar.
 // Las carpetas de /static/vendor/ llevan la versión en el nombre; al cambiar de versión se sube este número.

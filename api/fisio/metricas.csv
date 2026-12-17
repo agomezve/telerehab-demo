@@ -1,4 +1,4 @@
 ﻿ID;Paciente;Edad;Primera sesión;Última sesión;Semanas de uso;Series;Días activos;Días por semana;Series últimos 7 días;Adherencia 7 días (%);% correcto 1.ª semana;% correcto última semana;Mejora (puntos)
-1;Carmen;71;2026-11-03;2026-12-15;7;127;22;3,1;19;100;87;96;9
-2;Julian;45;2026-11-05;2026-12-15;6;152;26;4,3;14;100;80;90;10
-3;Lucia;28;2026-11-03;2026-12-15;7;203;23;3,3;14;100;90;96;6
+1;Carmen;71;2026-11-05;2026-12-17;7;127;22;3,1;25;100;87;96;9
+2;Julian;45;2026-11-07;2026-12-17;6;152;26;4,3;20;100;80;90;10
+3;Lucia;28;2026-11-05;2026-12-17;7;203;23;3,3;14;46;90;96;6
